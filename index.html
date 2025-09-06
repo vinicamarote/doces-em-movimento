@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Doces em Movimento</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<style>
+body { font-family: Arial, sans-serif; margin:0; padding:0; background:#fff8f0; color:#333; text-align:center;}
+header { background:#ff6b6b; color:white; padding:20px;}
+h1{ margin:0;}
+#map{ width:100%; height:300px; margin-bottom:20px;}
+section{ padding:20px;}
+.cardapio, #checkout { background:#ffe0d6; border-radius:10px; padding:15px; display:inline-block; text-align:left;}
+button{ background:#25D366; color:white; padding:10px 20px; border:none; border-radius:20px; cursor:pointer; margin:5px 0;}
+button:hover{ background:#1ebe5c;}
+.order-bump{ background:#ffae42; margin-top:10px; padding:10px; border-radius:10px;}
+</style>
+</head>
+<body>
+
+<header>
+<h1>🍫 Doces em Movimento</h1>
+<p>Só mostro minha localização quando estou na universidade!</p>
+</header>
+
+<section>
+<h2>📍 Onde estou agora</h2>
+<div id="map"></div>
+</section>
+
+<section>
+<h2>🍬 Cardápio</h2>
+<div class="cardapio" id="menu">
+  <ul>
+    <li>Brigadeiro – R$ 2,00 <button onclick="addToCart('Brigadeiro',2)">Adicionar</button></li>
+    <li>Beijinho – R$ 2,00 <button onclick="addToCart('Beijinho',2)">Adicionar</button></li>
+    <li>Bolo no pote – R$ 8,00 <button onclick="addToCart('Bolo no pote',8)">Adicionar</button></li>
+    <li>Trufa – R$ 4,00 <button onclick="addToCart('Trufa',4)">Adicionar</button></li>
+  </ul>
+</div>
+</section>
+
+<section>
+<h2>🛒 Checkout</h2>
+<div id="checkout">
+  <p>Nenhum item no carrinho</p>
+</div>
+<button onclick="finalizeOrder()">Finalizar Pedido</button>
+</section>
+
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script>
+// Mapa da UNIFEI
+var uniLat = -22.41254;
+var uniLng = -45.44980;
+var raio = 300;
+var map = L.map('map').setView([uniLat,uniLng],16);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{attribution:'&copy; OpenStreetMap contributors'}).addTo(map);
+var area = L.circle([uniLat,uniLng], {color:'blue', fillColor:'#3f8efc55', fillOpacity:0.3, radius:raio}).addTo(map);
+
+if(navigator.geolocation){
+  navigator.geolocation.watchPosition(function(pos){
+    var lat = pos.coords.latitude;
+    var lng = pos.coords.longitude;
+    var distancia = map.distance([lat,lng],[uniLat,uniLng]);
+    if(distancia<=raio){
+      L.marker([lat,lng]).addTo(map).bindPopup("Estou vendendo doces aqui 🍬").openPopup();
+      map.setView([lat,lng],18);
+    } else {
+      console.log("Fora da área de vendas");
+    }
+  });
+}
+
+// Carrinho
+var cart = [];
+function addToCart(name,price){
+  cart.push({name:name,price:price});
+  renderCart();
+}
+function renderCart(){
+  var checkout = document.getElementById('checkout');
+  if(cart.length===0){ checkout.innerHTML='<p>Nenhum item no carrinho</p>'; return; }
+  var html='<ul>';
+  cart.forEach(function(item,i){
+    html+=`<li>${item.name} – R$ ${item.price} <button onclick="removeItem(${i})">Remover</button></li>`;
+  });
+  html+='</ul>';
+  html+='<div class="order-bump"><p>Quer adicionar 2 brigadeiros extras por R$3?</p><button onclick="addBump()">Adicionar</button></div>';
+  checkout.innerHTML=html;
+}
+function removeItem(index){ cart.splice(index,1); renderCart(); }
+function addBump(){ cart.push({name:'2 Brigadeiros extras', price:3}); renderCart(); }
+
+// Checkout dinâmico Mercado Pago
+async function finalizeOrder(){
+  if(cart.length===0){ alert("Adicione pelo menos um item"); return; }
+
+  const items = cart.map(item=>({
+    title:item.name,
+    quantity:1,
+    currency_id:"BRL",
+    unit_price:item.price
+  }));
+
+  const accessToken = "SEU_ACCESS_TOKEN"; // substitua pelo seu token
+
+  try{
+    const response = await fetch("https://api.mercadopago.com/checkout/preferences",{
+      method:"POST",
+      headers:{
+        "Content-Type":"application/json",
+        "Authorization":`Bearer ${accessToken}`
+      },
+      body:JSON.stringify({items})
+    });
+    const data = await response.json();
+    window.open(data.init_point,"_blank"); // abre checkout
+  } catch(err){
+    console.error(err);
+    alert("Erro ao gerar checkout. Tente novamente.");
+  }
+}
+</script>
+</body>
+</html>
